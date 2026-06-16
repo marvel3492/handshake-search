@@ -159,6 +159,7 @@ async function search() {
                         reasonDiv = document.createElement("div");
                         reasonDiv.id = "reason";
                         reasonDiv.innerHTML = "Reason: " + reason;
+                        reasonDiv.classList.add("reason");
                         region.appendChild(reasonDiv);
                     } else {
                         reasonDiv.innerHTML = "Reason: " + reason;
@@ -173,7 +174,7 @@ async function search() {
                     }
                 }
             });
-        } else if (location.href.includes("linkedin.com")) {
+        } else if (location.href.includes("linkedin.com/jobs/collections")) {
             const cards = document.querySelectorAll("[data-occludable-job-id]");
             cards.forEach(card => {
                 let reason = "";
@@ -231,6 +232,7 @@ async function search() {
                                 reasonDiv = document.createElement("div");
                                 reasonDiv.id = "reason";
                                 reasonDiv.innerHTML = "Reason: " + reason;
+                                reasonDiv.classList.add("reason");
                                 card.querySelector(".job-card-container").children[0].appendChild(reasonDiv);
                             } else {
                                 reasonDiv.innerHTML = "Reason: " + reason;
@@ -247,6 +249,85 @@ async function search() {
                     }
                 }
             });
+        } else if (location.href.includes("linkedin.com/jobs/search-results")) {
+            const searchResultsMainContent = document.querySelector("[componentkey='SearchResultsMainContent']");
+            if (searchResultsMainContent !== null) {
+                const cards = searchResultsMainContent.querySelectorAll("[componentkey] > [componentkey]");
+                cards.forEach(card => {
+                    let reason = "";
+                    const card01 = card.children?.[0]?.children?.[1];
+                    const title = card01?.children[0].children[0].children[0].children[0];
+                    const subtitle = card01?.children[0].children[0].children[0].children[1];
+                    const caption = card01?.children[0].children[0].children[0].children[2];
+                    if (subtitle && title && caption) {
+                        const cardCompany = subtitle.children[0];
+                        const cardLocation = caption;
+                        if (cardCompany && cardLocation) {
+                            const metadata = card01?.children[1].children[0].children[0];
+                            if (metadata && metadata.querySelector("p > span") !== null) {
+                                let salary = metadata.querySelector("p > span").innerHTML.replaceAll("<!---->", "").trim();
+                                const hr = salary.indexOf("/hr");
+                                const mo = salary.indexOf("/mo");
+                                const yr = salary.indexOf("/yr");
+                                if (hr >= 0) {
+                                    salary = salary.substring(0, hr);
+                                    salary = stringToSalary2(salary, storage);
+                                    salary *= 40.0 * 52.0;
+                                } else if (mo >= 0) {
+                                    salary = salary.substring(0, mo);
+                                    salary = stringToSalary2(salary, storage);
+                                    salary *= 12.0;
+                                } else if (yr >= 0) {
+                                    salary = salary.substring(0, yr);
+                                    salary = stringToSalary2(salary, storage);
+                                }
+                                if ((hr >= 0 || mo >= 0 || yr >= 0) && roundDollar(salary) < roundDollar(storage.salary)) {
+                                    reason = "Insufficient salary"
+                                }
+                            }
+
+                            if (isOnCompanyBlacklist(cardCompany.innerHTML.replaceAll("<!---->", "").trim(), storage.companies)) {
+                                reason = "Blacklisted company"
+                            }
+
+                            if (isOnLocationBlacklist(cardLocation.innerHTML.replaceAll("<!---->", "").trim(), storage.locations)) {
+                                reason = "Blacklisted location"
+                            }
+
+                            if (storage.verified) {
+                                const verified = title.querySelector("svg");
+                                if (verified === null && storage.verified) {
+                                    reason = "Not verified"
+                                }
+                            }
+
+                            if (reason !== "") {
+                                subtitle.classList.add("strike-all");
+                                title.classList.add("strike-all");
+
+                                let reasonDiv = card.querySelector("[id='reason']");
+                                if (reasonDiv === null) {
+                                    reasonDiv = document.createElement("div");
+                                    reasonDiv.id = "reason";
+                                    reasonDiv.innerHTML = "Reason: " + reason;
+                                    reasonDiv.classList.add("reason");
+                                    card.appendChild(reasonDiv);
+                                } else {
+                                    reasonDiv.innerHTML = "Reason: " + reason;
+                                }
+                            } else {
+                                subtitle.classList.remove("strike-all");
+                                title.classList.remove("strike-all");
+
+                                const reasonDiv = card.querySelector("[id='reason']");
+                                if (reasonDiv !== null) {
+                                    reasonDiv.remove();
+                                }
+                            }
+                        }
+                    }
+                });
+            }
         }
     } catch (e) {
         console.error("Error:", e);
